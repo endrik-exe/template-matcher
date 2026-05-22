@@ -2,7 +2,10 @@
 
 mod raw_match;
 
-use std::{collections::HashMap, sync::{Mutex, MutexGuard}};
+use std::{
+  collections::HashMap,
+  sync::{Mutex, MutexGuard},
+};
 
 use napi::{bindgen_prelude::Buffer, Error, Result, Status};
 use napi_derive::napi;
@@ -136,13 +139,10 @@ impl TemplateMatcher {
     options: Option<StoreTemplateOptions>,
   ) -> Result<()> {
     let options = options.unwrap_or_default();
-    self.lock_state()?.stored_templates.insert(
-      alias,
-      StoredTemplateSpec {
-        path,
-        options,
-      },
-    );
+    self
+      .lock_state()?
+      .stored_templates
+      .insert(alias, StoredTemplateSpec { path, options });
     Ok(())
   }
 
@@ -200,8 +200,13 @@ pub async fn match_image_files(
   validate_threshold(options.threshold)?;
 
   run_blocking(move || {
-    raw_match::match_image_files(source_path.as_str(), template_path.as_str(), precision as f32, options)
-      .map_err(map_autogui_error)
+    raw_match::match_image_files(
+      source_path.as_str(),
+      template_path.as_str(),
+      precision as f32,
+      options,
+    )
+    .map_err(map_autogui_error)
   })
   .await
 }
@@ -273,18 +278,21 @@ where
   T: Send + 'static,
   F: FnOnce() -> Result<T> + Send + 'static,
 {
-  task::spawn_blocking(work)
-    .await
-    .map_err(|error| Error::new(Status::GenericFailure, format!("background task failed: {error}")))?
+  task::spawn_blocking(work).await.map_err(|error| {
+    Error::new(
+      Status::GenericFailure,
+      format!("background task failed: {error}"),
+    )
+  })?
 }
 
 fn find_on_screen_with_state(
   state: TemplateMatcherState,
   precision: f32,
 ) -> Result<Option<Vec<MatchResult>>> {
-  let prepared_template = state.prepared_template.ok_or_else(|| {
-    Error::new(Status::InvalidArg, "no prepared template available")
-  })?;
+  let prepared_template = state
+    .prepared_template
+    .ok_or_else(|| Error::new(Status::InvalidArg, "no prepared template available"))?;
   let mut matcher = create_matcher(state.debug)?;
   apply_prepared_template(&mut matcher, &prepared_template)?;
 
@@ -299,9 +307,16 @@ fn find_stored_on_screen_with_state(
   alias: String,
   precision: f32,
 ) -> Result<Option<Vec<MatchResult>>> {
-  let stored_template = state.stored_templates.get(alias.as_str()).cloned().ok_or_else(|| {
-    Error::new(Status::InvalidArg, format!("unknown stored template alias: {alias}"))
-  })?;
+  let stored_template = state
+    .stored_templates
+    .get(alias.as_str())
+    .cloned()
+    .ok_or_else(|| {
+      Error::new(
+        Status::InvalidArg,
+        format!("unknown stored template alias: {alias}"),
+      )
+    })?;
   let mut matcher = create_matcher(state.debug)?;
   apply_stored_template(&mut matcher, alias.as_str(), &stored_template)?;
 
@@ -327,7 +342,12 @@ fn apply_prepared_template(matcher: &mut RustAutoGui, spec: &PreparedTemplateSpe
       .prepare_template_from_file(path.as_str(), region, match_mode)
       .map_err(map_autogui_error),
     (TemplateSource::Encoded(bytes), Some(threshold)) => matcher
-      .prepare_template_from_raw_encoded_custom(bytes.as_slice(), region, match_mode, threshold as f32)
+      .prepare_template_from_raw_encoded_custom(
+        bytes.as_slice(),
+        region,
+        match_mode,
+        threshold as f32,
+      )
       .map_err(map_autogui_error),
     (TemplateSource::Encoded(bytes), None) => matcher
       .prepare_template_from_raw_encoded(bytes.as_slice(), region, match_mode)

@@ -90,7 +90,9 @@ fn normalized_cross_correlation(
   let mut window_values = Vec::with_capacity((template_width * template_height) as usize);
   for y in 0..template_height {
     for x in 0..template_width {
-      window_values.push(f64::from(source_image.get_pixel(offset_x + x, offset_y + y)[0]));
+      window_values.push(f64::from(
+        source_image.get_pixel(offset_x + x, offset_y + y)[0],
+      ));
     }
   }
 
